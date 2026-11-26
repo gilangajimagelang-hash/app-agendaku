@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>AgendaKu — Manajemen Tugas & Acara</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Pembungkus utama menyerupai layar HP (max-width 430px) -->
+  <div class="app-shell">
+
+    <!-- NOTIFIKASI POP-UP ALA HP (Muncul dari atas saat pengingat aktif / tes) -->
+    <div class="push-alert" id="inAppPushAlert" hidden role="alert">
+      <div class="push-alert-icon" id="pushAlertIcon">⏰</div>
+      <div class="push-alert-body">
+        <div class="push-alert-top">
+          <span class="push-alert-app">AGENDAKU • PENGINGAT</span>
+          <span class="push-alert-time" id="pushAlertBadge">Mendesak</span>
+        </div>
+        <strong class="push-alert-title" id="pushAlertTitle">Judul Pengingat</strong>
+        <p class="push-alert-desc" id="pushAlertDesc">Detail waktu deadline.</p>
+      </div>
+      <button class="push-alert-close" id="closePushAlertBtn" type="button" aria-label="Tutup">✕</button>
+    </div>
+
+    <!-- 1. TOP APP BAR -->
+    <header class="app-header">
+      <div>
+        <p class="header-subtitle" id="currentDateText">Memuat tanggal...</p>
+        <h1 class="header-title">AgendaKu</h1>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="installPwaBtn" type="button" hidden aria-label="Install Aplikasi" title="Install Aplikasi">
+          📲
+        </button>
+        <button class="icon-btn" id="openNotifCenterBtn" type="button" aria-label="Pusat Notifikasi" title="Pusat Notifikasi">
+          🔔
+          <span class="bell-count" id="bellCount" hidden>0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. KONTEN UTAMA -->
+    <main class="app-content">
+
+      <!-- VIEW A: BERANDA / DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <!-- Banner Pengingat Dinamis -->
+        <div class="reminder-banner" id="reminderBanner" hidden>
+          <span class="banner-icon">⏰</span>
+          <div class="banner-text">
+            <strong id="bannerTitle">Pengingat Aktif</strong>
+            <p id="bannerMessage"></p>
+          </div>
+          <button class="banner-action" id="openBannerCenterBtn" type="button">Lihat</button>
+          <button class="banner-close" id="dismissBannerBtn" type="button" aria-label="Tutup pengingat">✕</button>
+        </div>
+
+        <!-- Ringkasan Angka Cepat -->
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-number" id="countToday">0</span>
+            <span class="summary-label">Hari Ini</span>
+          </div>
+          <div class="summary-card summary-urgent">
+            <span class="summary-number" id="countTomorrow">0</span>
+            <span class="summary-label">Besok</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-number" id="countWeek">0</span>
+            <span class="summary-label">Minggu Ini</span>
+          </div>
+        </div>
+
+        <!-- Filter Kategori -->
+        <div class="filter-bar" id="dashboardFilterBar" aria-label="Filter kategori">
+          <button class="chip active" type="button" data-category="Semua">Semua</button>
+          <button class="chip" type="button" data-category="Tugas">Tugas</button>
+          <button class="chip" type="button" data-category="Acara">Acara</button>
+          <button class="chip" type="button" data-category="Deadline">Deadline</button>
+        </div>
+
+        <!-- Wadah Kelompok Otomatis (diisi oleh app.js) -->
+        <div id="dashboardGroups"></div>
+      </section>
+
+      <!-- VIEW B: SEMUA AGENDA & PENCARIAN -->
+      <section id="view-agenda" class="view">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="searchInput" placeholder="Cari judul, catatan, atau persiapan..." />
+        </div>
+
+        <div class="filter-bar" id="agendaCategoryFilterBar" aria-label="Filter kategori semua agenda">
+          <button class="chip active" type="button" data-category="Semua">Semua</button>
+          <button class="chip" type="button" data-category="Tugas">Tugas</button>
+          <button class="chip" type="button" data-category="Acara">Acara</button>
+          <button class="chip" type="button" data-category="Deadline">Deadline</button>
+        </div>
+
+        <div class="status-tabs" id="agendaStatusBar" role="tablist">
+          <button class="status-tab active" type="button" data-status="all">Semua</button>
+          <button class="status-tab" type="button" data-status="active">Belum Selesai</button>
+          <button class="status-tab" type="button" data-status="done">Selesai</button>
+        </div>
+
+        <div id="agendaList"></div>
+      </section>
+
+      <!-- VIEW C: PENGATURAN PENGINGAT & PWA -->
+      <section id="view-settings" class="view">
+        <div class="settings-card">
+          <h2>Notifikasi & Pengingat</h2>
+          <p class="settings-desc">Atur kapan aplikasi menampilkan pengingat di layar dan notifikasi perangkat.</p>
+
+          <div class="setting-row">
+            <div>
+              <strong>Notifikasi Browser / HP</strong>
+              <p class="setting-hint" id="notifStatusText">Status: Belum dicek</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="settingBrowserNotif" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Suara Pengingat</strong>
+              <p class="setting-hint">Nada singkat saat pengingat muncul</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="settingSound" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Pengingat H-1 (Besok)</strong>
+              <p class="setting-hint">Muncul mulai jam yang ditentukan</p>
+            </div>
+            <div class="setting-inline">
+              <input type="time" id="settingH1Time" class="time-input" value="08:00" />
+              <label class="switch">
+                <input type="checkbox" id="settingEnableH1" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Pengingat H-3</strong>
+              <p class="setting-hint">Pengingat awal 3 hari sebelum tenggat</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="settingEnableH3" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Sebelum Acara / Tenggat</strong>
+              <p class="setting-hint">Notifikasi mendekati jam mulai</p>
+            </div>
+            <select id="settingHoursBefore" class="compact-select">
+              <option value="0">Nonaktif</option>
+              <option value="1">1 Jam Sebelum</option>
+              <option value="2" selected>2 Jam Sebelum</option>
+              <option value="3">3 Jam Sebelum</option>
+              <option value="6">6 Jam Sebelum</option>
+            </select>
+          </div>
+
+          <div class="settings-actions">
+            <button class="btn-secondary" id="testNotifBtn" type="button">🔔 Simulasi Notif Deadline</button>
+            <button class="btn-secondary" id="resetSampleBtn" type="button">↺ Muat Contoh Data</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 3. TOMBOL TAMBAH MENGAMBANG (FAB) -->
+    <button class="fab-btn" id="openModalBtn" type="button" aria-label="Tambah Tugas atau Acara">
+      +
+    </button>
+
+    <!-- 4. BOTTOM NAVIGATION BAR -->
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button class="nav-item active" type="button" data-target="view-dashboard">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Beranda</span>
+      </button>
+      <button class="nav-item" type="button" data-target="view-agenda">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">Semua</span>
+      </button>
+      <button class="nav-item" type="button" data-target="view-settings">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">Pengingat</span>
+      </button>
+    </nav>
+
+    <!-- 5. MODAL BOTTOM-SHEET TAMBAH / EDIT DATA -->
+    <div class="modal-backdrop" id="taskModal" aria-hidden="true">
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-handle"></div>
+        <div class="modal-header">
+          <h2 id="modalTitle">Tambah Tugas / Acara</h2>
+          <button class="close-btn" id="closeModalBtn" type="button" aria-label="Tutup">✕</button>
+        </div>
+
+        <form id="taskForm" class="task-form">
+          <input type="hidden" id="editingTaskId" />
+
+          <label class="form-field">
+            <span>Judul</span>
+            <input type="text" id="inputTitle" placeholder="Contoh: Rapat Panitia / Tugas UI" required />
+          </label>
+
+          <div class="form-row">
+            <label class="form-field">
+              <span>Kategori</span>
+              <select id="inputCategory">
+                <option value="Tugas">Tugas</option>
+                <option value="Acara">Acara</option>
+                <option value="Deadline">Deadline Lainnya</option>
+              </select>
+            </label>
+
+            <label class="form-field">
+              <span>Tanggal & Jam</span>
+              <input type="datetime-local" id="inputDateTime" required />
+            </label>
+          </div>
+
+          <label class="form-field">
+            <span>Catatan (opsional)</span>
+            <textarea id="inputNotes" rows="2" placeholder="Detail singkat, lokasi, atau link..."></textarea>
+          </label>
+
+          <label class="form-field">
+            <span>Checklist Persiapan (1 baris = 1 item)</span>
+            <textarea id="inputChecklist" rows="3" placeholder="Contoh:&#10;Siapkan slide presentasi&#10;Konfirmasi narasumber"></textarea>
+          </label>
+
+          <button class="btn-primary" id="submitTaskBtn" type="submit">Simpan Agenda</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 6. PANEL PUSAT NOTIFIKASI (Klik Lonceng 🔔) -->
+    <div class="modal-backdrop" id="notifDrawer" aria-hidden="true">
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="notifDrawerTitle">
+        <div class="modal-handle"></div>
+        <div class="modal-header">
+          <h2 id="notifDrawerTitle">🔔 Pusat Pengingat Deadline</h2>
+          <button class="close-btn" id="closeNotifDrawerBtn" type="button" aria-label="Tutup">✕</button>
+        </div>
+        <div id="notifDrawerList" class="notif-drawer-list"></div>
+      </div>
+    </div>
+
+    <!-- TOAST UMPAN BALIK SINGKAT -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
